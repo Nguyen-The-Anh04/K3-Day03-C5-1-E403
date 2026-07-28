@@ -94,3 +94,42 @@ Xếp hạng các sản phẩm theo mức độ phù hợp với sở thích, t�
 - Agent biết khi nào cần gọi Tool để tìm kiếm dữ liệu.
 - Agent đưa ra quyết định dựa trên nhiều tiêu chí thay vì trả lời chung chung.
 - Bài toán có mức độ Agentic Fit rất cao và phù hợp để triển khai bằng ReAct Agent.
+
+## 🔍 2. SO SÁNH PHẢN HỒI BASELINE VS REACT AGENT (MỐC 2 & MỐC 3)
+
+**Test Case chọn lọc**: _"Tôi muốn mua quà sinh nhật cho bạn nam thích công nghệ, ngân sách khoảng 500.000 đến 1.000.000 VNĐ."_
+
+---
+
+### 🤖 Chatbot Baseline (Mốc 2)
+
+- **Phản hồi của Chatbot gốc**:
+
+  > "Chào bạn! Với ngân sách 500k - 1tr cho bạn nam thích công nghệ, bạn có thể tham khảo mua Tai nghe Bluetooth Sony WH-1000XM5 hoặc Bàn phím cơ Custom không dây Logitech G Pro X. Bạn có thể ra các cửa hàng công nghệ gần nhất để tìm mua nhé!"
+
+- **Nhận xét & Quan sát lỗi**:
+  - **Ảo giác / Sai thực tế nghiêm trọng về giá (Hallucination)**: Chatbot tự bịa giá trị sản phẩm. Thực tế Tai nghe Sony WH-1000XM5 hay Bàn phím Logitech G Pro X đều có giá từ 4.000.000 đến 8.000.000 VNĐ (vượt xa ngân sách tối đa 1.000.000 VNĐ).
+  - **Thiếu khả năng tra cứu danh mục**: Do không gọi được Tool và không đọc file `gift_catalog.json`, Chatbot đưa ra gợi ý chung chung, không khớp với kho hàng thực tế của hệ thống.
+
+---
+
+### 🧠 ReAct Agent Trace Log (Mốc 3)
+
+- **User Input**: _"Tôi muốn mua quà sinh nhật cho bạn nam thích công nghệ, ngân sách khoảng 500.000 đến 1.000.000 VNĐ."_
+
+- **Trace Log (Thought -> Action -> Observation)**:
+
+  ```text
+  Thought 1: Người dùng cần gợi ý quà sinh nhật cho bạn nam thích công nghệ với ngân sách từ 500.000 đến 1.000.000 VNĐ.
+  Đầu tiên, mình cần phân tích sở thích "thích công nghệ" để làm rõ hơn nhóm đặc điểm.
+  Action 1: analyze_personality(preferences="thích công nghệ, máy tính, tai nghe")
+  Observation 1: Nhóm đặc điểm có thể phù hợp: yêu công nghệ. Sở thích nhận diện: công nghệ, tai nghe, đồ điện tử.
+
+  Thought 2: Đã xác định nhóm đặc điểm yêu công nghệ. Bây giờ cần gọi tool suggest_gifts với từ khóa sở thích, dịp sinh nhật và khoảng ngân sách từ 500,000 đến 1,000,000 VNĐ để tìm quà trong catalog.
+  Action 2: suggest_gifts(preferences="công nghệ, tai nghe", occasion="sinh nhật", min_budget=500000, max_budget=1000000)
+  Observation 2: Gợi ý quà tặng:
+  - Giá đỡ laptop tản nhiệt nhôm | 550,000 VNĐ | Phụ kiện công nghệ | Phù hợp: công nghệ, máy tính.
+  - Sạc dự phòng không dây Magsafe 10000mAh | 790,000 VNĐ | Phụ kiện công nghệ | Phù hợp: công nghệ, điện thoại.
+
+  Thought 3: Đã tìm thấy 2 món quà phù hợp chính xác với ngân sách (550k và 790k) và sở thích công nghệ từ danh mục. Đủ thông tin để tổng hợp câu trả lời cho người dùng.
+  ```

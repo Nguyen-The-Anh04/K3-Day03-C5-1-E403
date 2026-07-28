@@ -5,6 +5,8 @@ File chính ghép nối tất cả các thành phần: Tools + Prompts + Test Ca
 
 import json
 import os
+import ast
+import re
 import sys
 from dotenv import load_dotenv
 
@@ -61,27 +63,67 @@ def run_react_agent(user_query: str, provider):
     Dựng vòng lặp ReAct Agent (Thought -> Action -> Observation) có Guardrails.
     """
     print(f"\n🤖 [REACT AGENT] Câu hỏi: {user_query}")
-    step = 0
-    
-    while step < MAX_ITERATIONS:
-        step += 1
+    tool_descriptions = "\n".join(
+        f"- {name}{getattr(tool, '__signature__', '')}"
+        for name, tool in AVAILABLE_TOOLS.items()
+    )
+    system_prompt = f"{REACT_SYSTEM_PROMPT.strip()}\n\nTools khả dụng:\n{tool_descriptions}"
+    transcript = f"User: {user_query}"
+
+    for step in range(1, MAX_ITERATIONS + 1):
         print(f"\n--- 🔄 Vòng lặp ReAct (Step {step}/{MAX_ITERATIONS}) ---")
-        
-        if step == 1:
-            print("🧠 Thought: Câu hỏi này cần tra cứu thời tiết thời gian thực.")
-            print("🛠️ Action: get_weather['Hà Nội']")
-            
-            # Thực thi tool
-            obs = get_weather("Hà Nội")
-            print(f"👁️ Observation: {obs}")
-            
-        elif step == 2:
-            print("🧠 Thought: Tôi đã có thông tin thời tiết Hà Nội, giờ tôi có thể tư vấn trang phục.")
-            print("🏁 Final Answer: Thời tiết Hà Nội hôm nay 28°C, nắng nhẹ. Bạn nên mặc áo phông thoáng mát!")
-            break
-            
-    if step >= MAX_ITERATIONS:
-        print(f"🛡️ GUARDRAIL TRIGGERED: Đã đạt giới hạn tối đa {MAX_ITERATIONS} bước. Ngắt lặp an toàn!")
+        response = provider.generate(transcript, system_prompt=system_prompt)
+        print(response)
+        transcript += f"\nAssistant: {response}"
+
+        final_match = re.search(r"Final Answer\s*:\s*(.*)", response, re.IGNORECASE | re.DOTALL)
+        if final_match:
+            print(f"🏁 Final Answer: {final_match.group(1).strip()}")
+            return
+
+        action_match = re.search(
+            r"Action\s*:\s*([A-Za-z_]\w*)\s*(?:\[(.*?)\]|\((.*?)\))",
+            response,
+            re.IGNORECASE | re.DOTALL,
+        )
+        input_match = re.search(r"Action Input\s*:\s*(.+)", response, re.IGNORECASE | re.DOTALL)
+        if not action_match and not input_match:
+            transcript += "\nObservation: Không tìm thấy Action hợp lệ. Hãy dùng đúng định dạng Action hoặc Final Answer."
+            continue
+
+        if action_match:
+            tool_name = action_match.group(1)
+            raw_input = action_match.group(2) if action_match.group(2) is not None else action_match.group(3)
+        else:
+            tool_name_match = re.search(r"Action\s*:\s*([A-Za-z_]\w*)", response, re.IGNORECASE)
+            tool_name = tool_name_match.group(1) if tool_name_match else ""
+            raw_input = input_match.group(1).strip()
+
+        tool = AVAILABLE_TOOLS.get(tool_name)
+        if tool is None:
+            observation = f"Tool không tồn tại: {tool_name}. Các tool hợp lệ: {', '.join(AVAILABLE_TOOLS)}"
+        else:
+            try:
+                parsed = ast.literal_eval(raw_input.strip()) if raw_input.strip() else []
+            except (SyntaxError, ValueError):
+                parsed = raw_input.strip()
+
+            if isinstance(parsed, dict):
+                args, kwargs = [], parsed
+            elif isinstance(parsed, (list, tuple)):
+                args, kwargs = list(parsed), {}
+            else:
+                args, kwargs = [parsed], {}
+
+            try:
+                observation = tool(*args, **kwargs)
+            except Exception as exc:
+                observation = f"Lỗi khi gọi tool {tool_name}: {exc}"
+
+        print(f"👁️ Observation: {observation}")
+        transcript += f"\nObservation: {observation}"
+
+    print(f"🛡️ GUARDRAIL TRIGGERED: Đã đạt giới hạn tối đa {MAX_ITERATIONS} bước. Ngắt lặp an toàn!")
 
 
 if __name__ == "__main__":
@@ -105,4 +147,3 @@ if __name__ == "__main__":
         print(f"\n--- Test Case {test['id']}: {test['category']} ---")
         run_baseline_chatbot(test["question"], provider)
     
-    print("\n--- DEMO 2: CHẠY TRÊN REACT AGENT ---")

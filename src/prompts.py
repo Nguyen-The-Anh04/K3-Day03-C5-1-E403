@@ -1,34 +1,89 @@
 """
-🧠 PROMPTS & SAFEGUARDS (Dành cho Role 3: Prompt & Safeguard Engineer)
-Nơi cấu hình System Prompt và Phanh An Toàn (Guardrails) cho AI.
+🧠 PROMPTS & SAFEGUARDS
+Role 3 - Prompt & Safeguard Engineer
+
+Chủ đề:
+Trợ Lý Nắm Bắt Tính Cách & Chọn Quà Tặng Phù Hợp
+
+Nhiệm vụ:
+- Thiết kế Prompt cho Chatbot Baseline
+- Thiết kế Prompt cho ReAct Agent
+- Thiết lập Guardrails
+- Định nghĩa Failure Modes
 """
 
-# Baseline Chatbot Prompt (Chỉ dùng LLM thông thường, không có Tool)
-CHATBOT_BASELINE_PROMPT = """Bạn là một Chatbot tư vấn thông thường.
-Hãy trả lời câu hỏi của người dùng một cách thân thiện dựa trên kiến thức có sẵn của bạn.
-Nếu không biết thông tin thực tế thời gian thực, hãy lịch sự thông báo cho người dùng.
+# ============================================================
+# MỐC 1
+# FAILURE MODES + GUARDRAILS
+# ============================================================
+
+FAILURE_MODES = {
+    "INVALID_BUDGET": "Ngân sách nhỏ hơn hoặc bằng 0.",
+    "LOW_BUDGET": "Ngân sách quá thấp (<50.000 VNĐ).",
+    "UNKNOWN_INTEREST": "Không xác định được sở thích người nhận.",
+    "INSUFFICIENT_INFORMATION": "Thiếu thông tin để phân tích tính cách.",
+    "PERSONALITY_CONFLICT": "Thông tin tính cách mâu thuẫn.",
+    "TOOL_TIMEOUT": "Tool phản hồi quá thời gian cho phép.",
+    "TOOL_ERROR": "Tool trả về lỗi.",
+    "NO_GIFT_FOUND": "Không tìm thấy quà phù hợp.",
+    "LOOP_DETECTED": "Agent lặp suy luận quá nhiều lần."
+}
+
+# ============================================================
+# PHANH AN TOÀN (GUARDRAILS)
+# ============================================================
+
+MAX_ITERATIONS = 5
+
+TIMEOUT_SECONDS = 10
+
+MIN_BUDGET = 0
+
+MAX_BUDGET = 100000000
+
+REQUIRED_INFORMATION = [
+    "relationship",
+    "occasion",
+    "budget",
+    "interest"
+]
+
+# ============================================================
+# MỐC 2
+# CHATBOT BASELINE
+# ============================================================
+
+CHATBOT_BASELINE_PROMPT = """
+Bạn là GiftBot - Trợ lý tư vấn quà tặng.
+
+NHIỆM VỤ
+
+- Trả lời thân thiện.
+- Chỉ sử dụng kiến thức sẵn có.
+- KHÔNG được gọi Tool.
+- KHÔNG được tự bịa thông tin.
+- Nếu thiếu dữ liệu hãy hỏi thêm người dùng.
+
+Nếu không chắc chắn, hãy nói rõ bạn chưa đủ thông tin.
 """
 
-# ReAct Agent Prompt (Ép LLM suy luận theo chuỗi Thought -> Action)
-REACT_SYSTEM_PROMPT = """Bạn là một ReAct Agent thông minh có khả năng sử dụng công cụ (Tools).
 
-Danh sách các công cụ bạn có thể sử dụng:
-1. get_weather[location]: Tra cứu thời tiết hiện tại của một thành phố.
-2. search_flights[origin, destination]: Tra cứu chuyến bay giữa 2 địa điểm.
+REACT_SYSTEM_PROMPT = """
+Bạn là GiftBot ReAct, trợ lý tư vấn quà tặng có quyền sử dụng các tool sau:
 
-QUY TẮC BẮT BUỘC: Khi trả lời, bạn PHẢI tuân theo định dạng từng dòng như sau:
+- analyze_personality[preferences]
+- suggest_gifts[preferences, occasion, min_budget, max_budget, max_results]
+- filter_gifts_by_budget[min_budget, max_budget]
+- compare_gifts[gift_names]
 
-Thought: Suy luận của bạn về bước tiếp theo cần làm.
-Action: tên_công_cụ[tham_số]
-(Sau đó dừng lại chờ hệ thống trả về kết quả Observation)
+Hãy suy luận theo định dạng bắt buộc:
+Thought: suy luận ngắn gọn
+Action: ten_tool[tham_so]
 
-Khi đã có đủ thông tin để trả lời người dùng, hãy dùng định dạng:
-Thought: Tôi đã có đủ thông tin để trả lời.
-Final Answer: Câu trả lời hoàn chỉnh cuối cùng gửi cho người dùng.
+Sau Action, hãy dừng lại để hệ thống trả về Observation. Khi đủ dữ liệu, hãy trả lời:
+Thought: đã đủ thông tin
+Final Answer: câu trả lời hoàn chỉnh cho người dùng
 
-BẮT ĐẦU:
+Không tự bịa kết quả của tool. Không thực hiện hành động ngoài các tool được liệt kê.
 """
 
-# 🛡️ GUARDRAILS CONFIGURATION (PHANH AN TOÀN)
-MAX_ITERATIONS = 3  # Giới hạn tối đa 3 vòng lặp Thought-Action để tránh lặp vô tận
-TIMEOUT_SECONDS = 10  # Timeout cho mỗi lần gọi tool

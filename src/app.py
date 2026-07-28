@@ -146,4 +146,9 @@ if __name__ == "__main__":
     for test in tests:
         print(f"\n--- Test Case {test['id']}: {test['category']} ---")
         run_baseline_chatbot(test["question"], provider)
+
+    print("\n--- DEMO 2: CHẠY TRÊN REACT AGENT ---")
+    for test in tests:
+        print(f"\n--- Test Case {test['id']}: {test['category']} ---")
+        run_react_agent(test["question"], provider)
     

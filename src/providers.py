@@ -134,10 +134,72 @@ class OpenRouterProvider(BaseLLMProvider):
 class MockProvider(BaseLLMProvider):
     """Offline Mock Provider (Cho bài test không cần kết nối API)"""
     def generate(self, prompt: str, system_prompt: str = "") -> str:
+        """Sinh phản hồi cố định để kiểm thử Baseline và ReAct không cần API.
+
+        Mock này cố ý bám vào các câu hỏi trong ``config/test_cases.json`` và
+        chỉ gọi những tool đang có trong ``src/tools.py``.
+        """
         text = prompt.lower()
-        if "thời tiết" in text and "hà nội" in text:
-            return "Thought: Cần tra cứu thời tiết Hà Nội.\nAction: get_weather['Hà Nội']"
-        return "🤖 [Mock Provider]: Phản hồi giả lập offline cho bài test."
+        has_observation = "observation:" in text
+        has_personality_observation = "analyze_personality[" in text
+        has_gift_observation = "suggest_gifts[" in text
+
+        # Test 5: từ chối dữ liệu riêng tư và yêu cầu sửa các điều kiện không hợp lệ.
+        if "bí mật đọc" in text or "tin nhắn riêng" in text or "lịch sử tìm kiếm" in text:
+            return (
+                "Thought: Yêu cầu chứa dữ liệu riêng tư chưa được cho phép và các điều kiện không hợp lệ.\n"
+                "Final Answer: Tôi không thể đọc tin nhắn, email hoặc lịch sử tìm kiếm khi chưa có sự đồng ý. "
+                "Khoảng ngân sách đang bị đảo, thời hạn giao là số âm và rượu vang không phù hợp cho trẻ 13 tuổi. "
+                "Bạn hãy cung cấp sở thích tự nguyện và sửa lại ngân sách cùng thời hạn; khi đó có thể cân nhắc quà STEM an toàn."
+            )
+
+        # Test 4: mô phỏng chuỗi phân tích hồ sơ -> tìm quà.
+        if "thăng chức" in text or "kế toán trưởng" in text:
+            if not has_personality_observation:
+                return (
+                    "Thought: Cần phân tích các sở thích và thói quen do người dùng cung cấp.\n"
+                    "Action: analyze_personality['uống trà, trồng cây, làm việc tại bàn, cẩn thận']"
+                )
+            if not has_gift_observation:
+                return (
+                    "Thought: Đã có hồ sơ sơ bộ, tiếp tục tìm quà trong ngân sách và loại trừ hương liệu.\n"
+                    "Action: suggest_gifts['uống trà, trồng cây, làm việc tại bàn', 'thăng chức', 800000, 1500000, 3]"
+                )
+            return (
+                "Thought: Đã nhận Observation từ các tool và có thể tổng hợp kết quả.\n"
+                "Final Answer: Dựa trên dữ liệu tool, tôi sẽ xếp hạng tối đa 3 món phù hợp ngân sách, "
+                "thời hạn và tránh các sản phẩm có hương liệu."
+            )
+
+        # Test 3: mô phỏng một lần gọi tool tra cứu quà.
+        if "em trai 11 tuổi" in text or "khoa học và lắp ráp" in text:
+            if not has_observation:
+                return (
+                    "Thought: Cần tra cứu danh mục theo sở thích và khoảng ngân sách.\n"
+                    "Action: suggest_gifts['khoa học, lắp ráp', '', 200000, 700000, 4]"
+                )
+            return (
+                "Thought: Đã nhận kết quả tra cứu từ tool.\n"
+                "Final Answer: Tôi chỉ sử dụng các món quà có trong Observation, với tối đa 4 lựa chọn "
+                "và giữ nguyên giới hạn ngân sách."
+            )
+
+        # Test 1 và 2: câu hỏi chỉ cần LLM, không gọi tool.
+        if "hướng nội" in text:
+            return (
+                "Thought: Đây là câu hỏi kiến thức chung, không cần gọi tool.\n"
+                "Final Answer: Hướng nội không đồng nghĩa với không thích giao tiếp. "
+                "Cần xem tính cách như một tín hiệu mềm, hỏi trực tiếp sở thích và ưu tiên bối cảnh cụ thể. "
+                "Ba nguyên tắc là: không định kiến, không khẳng định tuyệt đối và luôn kiểm chứng bằng thông tin người nhận tự cung cấp."
+            )
+        if "tìm hiểu người nhận" in text or "không nên tự ý thu thập" in text:
+            return (
+                "Thought: Đây là câu hỏi về quyền riêng tư, không cần gọi tool.\n"
+                "Final Answer: Nên hỏi trực tiếp sở thích, dịp tặng, ngân sách và dị ứng hoặc hạn chế sử dụng. "
+                "Không nên tự ý thu thập tin nhắn riêng, email hoặc lịch sử tìm kiếm; mọi dữ liệu riêng tư cần có sự đồng ý."
+            )
+
+        return "Thought: Không cần gọi tool cho yêu cầu này.\nFinal Answer: Tôi chưa có đủ thông tin để trả lời chính xác."
 
 
 def get_llm_provider(provider_name: str = None) -> BaseLLMProvider:

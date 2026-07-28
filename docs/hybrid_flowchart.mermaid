@@ -1,0 +1,37 @@
+flowchart TD
+    A[Người dùng gửi yêu cầu chọn quà] --> B{Yêu cầu có cần dữ liệu hoặc nhiều bước không?}
+
+    B -->|Không| C[Chatbot Baseline]
+    C --> C1[Trả lời bằng kiến thức chung]
+    C1 --> Z[Trả lời người dùng]
+
+    B -->|Có| D[ReAct Agent]
+    D --> E{Đã đủ thông tin bắt buộc?}
+
+    E -->|Chưa đủ| F[Hỏi bổ sung: sở thích, dịp, ngân sách, mối quan hệ]
+    F --> E
+
+    E -->|Đủ| G[Thought: phân tích yêu cầu]
+    G --> H{Cần dùng tool nào?}
+
+    H -->|Phân tích sở thích| I[analyze_personality]
+    H -->|Lọc theo ngân sách| J[filter_gifts_by_budget]
+    H -->|Tìm và xếp hạng quà| K[suggest_gifts]
+    H -->|So sánh lựa chọn| L[compare_gifts]
+
+    I --> M[Observation: nhận kết quả tool]
+    J --> M
+    K --> M
+    L --> M
+
+    M --> N{Tool trả về lỗi hoặc không có kết quả?}
+    N -->|Có| O[Thông báo lỗi thân thiện hoặc hỏi lại]
+    O --> P{Còn lượt lặp an toàn?}
+    P -->|Có| G
+    P -->|Không| Q[Guardrail: dừng sau MAX_ITERATIONS]
+    Q --> Z
+
+    N -->|Không| R{Đã đủ dữ liệu để kết luận?}
+    R -->|Chưa| G
+    R -->|Đủ| S[Final Answer: đề xuất quà và giải thích lý do]
+    S --> Z

@@ -72,7 +72,7 @@ REACT_SYSTEM_PROMPT = """
 Bạn là GiftBot ReAct, trợ lý tư vấn quà tặng có quyền sử dụng các tool sau:
 
 - analyze_personality[preferences]
-- suggest_gifts[preferences, occasion, min_budget, max_budget, max_results]
+- suggest_gifts[preferences, occasion, min_budget, max_budget, max_results, recipient_age, delivery_deadline_days, allergy_or_sensitivity]
 - filter_gifts_by_budget[min_budget, max_budget]
 - compare_gifts[gift_names]
 

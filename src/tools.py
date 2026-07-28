@@ -4,25 +4,44 @@ Role 2 phụ trách file này. Dữ liệu quà tặng được đọc từ
 ``config/gift_catalog.json`` để Agent có thể phân tích và tra cứu.
 """
 
-import json
+import csv
 import re
 import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List
 
 
-CATALOG_PATH = Path(__file__).resolve().parent.parent / "config" / "gift_catalog.json"
+CATALOG_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "gift_catalog_v2_1260.csv"
+)
 
 
 def _load_catalog() -> List[Dict[str, Any]]:
-    """Đọc danh mục quà và trả về danh sách rỗng nếu dữ liệu không hợp lệ."""
+    """Đọc danh mục quà CSV và chuẩn hóa các cột nhiều giá trị."""
     try:
-        with CATALOG_PATH.open("r", encoding="utf-8") as file:
-            catalog = json.load(file)
-        if not isinstance(catalog, list):
-            return []
+        with CATALOG_PATH.open("r", encoding="utf-8-sig", newline="") as file:
+            rows = csv.DictReader(file)
+            catalog = []
+            for row in rows:
+                item = dict(row)
+                item["name"] = item.get("gift_name", "")
+                item["price_vnd"] = int(float(item.get("price_vnd", 0) or 0))
+                for field in (
+                    "life_stages", "professions", "interests", "needs",
+                    "personality_tags", "occasion", "relationship",
+                ):
+                    item[field] = [
+                        value.strip()
+                        for value in (item.get(field, "") or "").split("|")
+                        if value.strip()
+                    ]
+                item["occasions"] = item.get("occasion", [])
+                item["traits"] = item.get("personality_tags", [])
+                catalog.append(item)
         return catalog
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, csv.Error):
         return []
 
 
@@ -49,12 +68,48 @@ def _contains_phrase(text: str, phrase: str) -> bool:
     return bool(re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text))
 
 
+def _expand_query(value: Any) -> str:
+    """Bổ sung tag tiếng Anh tương ứng với các cách hỏi tiếng Việt phổ biến."""
+    text = _normalize(value)
+    aliases = {
+        "doc sach": "reading",
+        "viet lach": "writing",
+        "lap ke hoach": "planning organization productivity",
+        "hoc tap": "learning education productivity",
+        "nghe thuat": "art creative",
+        "thu cong": "craft diy",
+        "cong nghe": "technology tech",
+        "may tinh": "technology computer",
+        "am nhac": "music",
+        "du lich": "travel outdoor",
+        "nau an": "cooking food",
+        "the thao": "sports outdoor",
+        "cham soc ban than": "self-care wellness",
+        "thu gian": "relaxation meditation",
+        "trang tri": "home_decor decor",
+        "thoi trang": "fashion",
+        "suc khoe": "health wellness",
+        "sinh nhat": "birthday",
+        "tot nghiep": "graduation",
+        "ky niem": "anniversary",
+        "qua cam on": "thank_you",
+        "tan gia": "housewarming",
+        "cong viec moi": "new_job",
+    }
+    expanded = [text]
+    for vietnamese, english in aliases.items():
+        if _contains_phrase(text, vietnamese):
+            expanded.append(english)
+    return " ".join(expanded)
+
+
 def _format_gift(gift: Dict[str, Any]) -> str:
     """Định dạng một món quà cho phần Observation của Agent."""
     return (
-        f"- {gift['name']} | {gift['price_vnd']:,} VNĐ | {gift['category']}\n"
-        f"  Phù hợp: {', '.join(gift.get('interests', []))}. "
-        f"{gift.get('description', '')}"
+        f"- {gift['name']} | {gift['price_vnd']:,} VNĐ | {gift.get('category', '')}\n"
+        f"  Sở thích: {', '.join(gift.get('interests', []))}. "
+        f"Nhu cầu: {', '.join(gift.get('needs', []))}.\n"
+        f"  {gift.get('description', '')}"
     )
 
 
@@ -72,7 +127,7 @@ def analyze_personality(preferences: str) -> str:
     if not isinstance(preferences, str) or not preferences.strip():
         return "LỖI: Cần cung cấp sở thích hoặc thói quen của người nhận."
 
-    text = _normalize(preferences)
+    text = _expand_query(preferences)
     trait_keywords = {
         "thực tế": ["thuc te", "tien dung", "di lam", "hoc tap", "ngan nap", "cong viec"],
         "sáng tạo": ["sang tao", "ve", "nghe thuat", "thu cong", "diy", "thiet ke"],
@@ -171,8 +226,8 @@ def suggest_gifts(
     if min_budget < 0 or max_budget < 0 or min_budget > max_budget:
         return "LỖI: Khoảng ngân sách không hợp lệ."
 
-    preference_text = _normalize(preferences)
-    occasion_text = _normalize(occasion)
+    preference_text = _expand_query(preferences)
+    occasion_text = _expand_query(occasion)
     scored = []
 
     for gift in GIFT_CATALOG:
@@ -181,10 +236,14 @@ def suggest_gifts(
             continue
 
         searchable_interests = [_normalize(item) for item in gift.get("interests", [])]
-        searchable_traits = [_normalize(item) for item in gift.get("traits", [])]
+        searchable_traits = [
+            _normalize(item) for item in gift.get("personality_tags", [])
+        ]
+        searchable_needs = [_normalize(item) for item in gift.get("needs", [])]
         searchable_occasions = [_normalize(item) for item in gift.get("occasions", [])]
         score = sum(2 for item in searchable_interests if _contains_phrase(preference_text, item))
         score += sum(1 for item in searchable_traits if _contains_phrase(preference_text, item))
+        score += sum(1 for item in searchable_needs if _contains_phrase(preference_text, item))
         if occasion_text and any(_contains_phrase(occasion_text, item) for item in searchable_occasions):
             score += 2
         if score > 0:
@@ -226,7 +285,7 @@ def compare_gifts(gift_names: str) -> str:
         gift = next(
             (
                 candidate for candidate in GIFT_CATALOG
-                if normalized_item == _normalize(candidate.get("id"))
+                if normalized_item == _normalize(candidate.get("gift_id"))
                 or normalized_item == _normalize(candidate.get("name"))
             ),
             None,

@@ -43,6 +43,20 @@ Bài Lab giúp bạn hiểu rõ sự tiến hóa qua 4 cấp độ của hệ th
 
 ---
 
+### 🚀 3. CHẠY NHANH PROJECT
+```powershell
+cd "e:\AI thực chiến\Day3.1\K3-Day03-C5-1-E403"
+python -m pip install -r requirements.txt
+python src/app.py                  # Chạy demo baseline + react
+python src/app.py interactive      # Chạy chế độ tương tác hỏi trực tiếp
+python src/app.py baseline -q "Chọn quà ..."  # Chạy chỉ chatbot baseline
+python src/app.py react -q "Chọn quà ..."     # Chạy chỉ react agent
+```
+
+> Lưu ý: Hiện tại repo dùng `MockProvider` nếu bạn chưa cấu hình API key. Muốn chạy với LLM thật, chỉnh `.env` theo `LLM_PROVIDER` và API key.
+
+---
+
 ### ⏱️ 3. LỘ TRÌNH THỰC HÀNH (4 MỐC / 150 PHÚT)
 
 ```mermaid

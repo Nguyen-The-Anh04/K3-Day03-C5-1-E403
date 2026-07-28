@@ -1,32 +1,96 @@
 # 📊 BÁO CÁO GIÁM SÁT & ĐÁNH GIÁ (OBSERVABILITY TRACE LOGS)
-*Dành cho Role 5: Observability & Reviewer*
+
+_Dành cho Role 5: Observability & Reviewer_
 
 ---
 
-## 🎯 1. BẢNG CHẤM ĐIỂM AGENTIC FIT (SCORING MATRIX)
+# 🎯 1. BẢNG CHẤM ĐIỂM AGENTIC FIT (SCORING MATRIX)
 
-| Tiêu chí | Điểm (1-5) | Lý do đánh giá |
-| :--- | :---: | :--- |
-| 🧠 **Multi-step Reasoning** | `4/5` | Cần suy luận từ tra cứu thời tiết đến chọn trang phục. |
-| 🛠️ **Tool Interaction** | `5/5` | Cần tra cứu dữ liệu thời gian thực qua API thời tiết/chuyến bay. |
-| 🔀 **Dynamic Decision** | `4/5` | Kết quả bước trước quyết định hành động bước sau. |
-| ⏳ **Long Horizon** | `3/5` | Quy trình gồm 2-3 bước xử lý ngắn. |
-| **TỔNG ĐIỂM FIT** | **16/20** | **KẾT LUẬN: BÀI TOÁN RẤT NÊN DÙNG REACT AGENT!** |
+| Tiêu chí                    | Điểm (1-5) | Lý do đánh giá                                                                                                                       |
+| :-------------------------- | :--------: | :----------------------------------------------------------------------------------------------------------------------------------- |
+| 🧠 **Multi-step Reasoning** |  **5/5**   | Agent cần phân tích nhiều yếu tố như độ tuổi, giới tính, ngân sách, sở thích, tính cách và dịp tặng trước khi đưa ra gợi ý phù hợp.  |
+| 🛠️ **Tool Interaction**     |  **5/5**   | Agent cần sử dụng công cụ tìm kiếm dữ liệu quà tặng (dataset/API) để lấy danh sách sản phẩm thay vì tự sinh thông tin.               |
+| 🔀 **Dynamic Decision**     |  **5/5**   | Kết quả thay đổi theo từng người dùng. Chỉ cần thay đổi ngân sách, sở thích hoặc tính cách thì danh sách quà tặng sẽ khác hoàn toàn. |
+| ⏳ **Long Horizon**         |  **4/5**   | Quy trình gồm nhiều bước: phân tích yêu cầu → truy xuất dữ liệu → lọc sản phẩm → đánh giá → xếp hạng → giải thích kết quả.           |
+| **TỔNG ĐIỂM FIT**           | **19/20**  | **KẾT LUẬN: Đây là bài toán rất phù hợp để triển khai bằng ReAct Agent thay vì Chatbot thông thường.**                               |
 
 ---
 
-## 🔍 2. SO SÁNH PHẢN HỒI (TEST CASE #3)
+# 🔍 2. SO SÁNH PHẢN HỒI (TEST CASE #1)
 
-**Câu hỏi**: *"Thời tiết ở Hà Nội hôm nay thế nào và tôi nên mặc gì đi chơi?"*
+**Câu hỏi:**
 
-### 🤖 Chatbot Baseline:
-* **Phản hồi**: *"Tôi không có truy cập Internet thời gian thực nên không biết thời tiết hôm nay ở Hà Nội."*
-* **Nhận xét**: An toàn nhưng không giải quyết được nhu cầu thực tế của người dùng.
+> _"Bạn gái mình 22 tuổi, thích đọc sách, hướng nội, ngân sách khoảng 500.000đ. Hãy gợi ý quà sinh nhật phù hợp."_
 
-### 🧠 ReAct Agent:
-* **Thought 1**: Cần tra cứu thời tiết Hà Nội.
-* **Action 1**: `get_weather['Hà Nội']`
-* **Observation 1**: `Thời tiết Hà Nội: 28°C, Nắng nhẹ, Độ ẩm 65%.`
-* **Thought 2**: Đã có thông tin 28°C nắng nhẹ, đưa ra lời khuyên trang phục.
-* **Final Answer**: *"Thời tiết Hà Nội hôm nay 28°C, nắng nhẹ. Bạn nên mặc quần áo thoáng mát!"*
-* **Nhận xét**: Hoàn thành xuất sắc nhiệm vụ nhờ sự kết hợp giữa suy luận và công cụ.
+---
+
+## 🤖 Chatbot Baseline
+
+**Phản hồi:**
+
+> "Bạn có thể tặng sách, gấu bông hoặc cốc uống nước."
+
+**Nhận xét:**
+
+- Trả lời chung chung.
+- Không sử dụng dữ liệu sản phẩm.
+- Không giải thích lý do cụ thể.
+
+---
+
+## 🧠 ReAct Agent
+
+**Thought 1**
+
+Phân tích thông tin người dùng và xác định các tiêu chí tìm kiếm.
+
+**Action 1**
+
+```
+searchGift(
+ age=22,
+ gender="Nữ",
+ personality="Hướng nội",
+ hobby="Đọc sách",
+ budget=500000,
+ occasion="Sinh nhật"
+)
+```
+
+**Observation 1**
+
+```
+Tìm thấy 15 sản phẩm phù hợp.
+```
+
+**Thought 2**
+
+Xếp hạng các sản phẩm theo mức độ phù hợp với sở thích, tính cách và ngân sách.
+
+**Final Answer**
+
+> "Mình gợi ý:
+>
+> 1. Đèn đọc sách mini
+> 2. Bình giữ nhiệt thiết kế tối giản
+> 3. Bookmark cao cấp
+> 4. Sách phiên bản đặc biệt
+> 5. Hộp quà cà phê & sách
+>
+> Những món quà này phù hợp với người thích đọc sách, có xu hướng hướng nội và nằm trong ngân sách khoảng 500.000đ."
+
+**Nhận xét:**
+
+- Có quá trình suy luận nhiều bước.
+- Sử dụng Tool để truy xuất dữ liệu quà tặng.
+- Đưa ra kết quả cá nhân hóa theo từng người dùng.
+- Giải thích rõ lý do lựa chọn.
+
+---
+
+# 📌 KẾT LUẬN
+
+- Agent hiểu và phân tích nhu cầu của người dùng.
+- Agent biết khi nào cần gọi Tool để tìm kiếm dữ liệu.
+- Agent đưa ra quyết định dựa trên nhiều tiêu chí thay vì trả lời chung chung.
+- Bài toán có mức độ Agentic Fit rất cao và phù hợp để triển khai bằng ReAct Agent.

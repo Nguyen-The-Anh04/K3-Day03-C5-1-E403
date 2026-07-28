@@ -1,0 +1,49 @@
+flowchart TD
+%% INPUT & ROUTING
+Start([User Query / Yêu cầu chọn quà]) --> Router{Phân loại ý định\nIntent Router}
+
+    %% NHÁNH 1: CHATBOT PATH (Đơn giản)
+    subgraph ChatbotPath ["1. Chatbot Path (Hỏi đáp đơn giản / Xã giao)"]
+        Router -- "Chào hỏi / Thiếu thông tin / Hỏi chung" --> DirectLLM[CHATBOT_BASELINE_PROMPT\nSinh phản hồi trực tiếp]
+        DirectLLM --> DirectOut[Yêu cầu người dùng cung cấp thêm:\nMối quan hệ, Dịp tặng, Ngân sách, Sở thích]
+    end
+
+    %% NHÁNH 2: REACT AGENT PATH (Phức tạp)
+    subgraph ReActPath ["2. ReAct Agent Path (Phân tích tính cách & Tra cứu quà)"]
+        Router -- "Yêu cầu gợi ý / So sánh / Lọc quà" --> Thought[1. Thought: Suy luận các bước xử lý]
+        Thought --> Action[2. Action: Quyết định gọi Tool]
+
+        %% DANH SÁCH TOOLS TỪ ROLE 2 (src/tools.py)
+        Action --> ToolExec{Lựa chọn Tool phù hợp\ntừ AVAILABLE_TOOLS}
+        ToolExec -- "Phân tích sở thích" --> Tool1["analyze_personality()"]
+        ToolExec -- "Gợi ý quà tặng" --> Tool2["suggest_gifts()"]
+        ToolExec -- "Lọc theo ngân sách" --> Tool3["filter_gifts_by_budget()"]
+        ToolExec -- "So sánh 2-4 món quà" --> Tool4["compare_gifts()"]
+
+        Tool1 --> Observation[3. Observation: Nhận kết quả từ Tool/Catalog]
+        Tool2 --> Observation
+        Tool3 --> Observation
+        Tool4 --> Observation
+
+        %% PHANH AN TOÀN & GUARDRAILS TỪ ROLE 3 (src/prompts.py)
+        Observation --> GuardrailCheck{Kiểm tra Guardrails & Safeguards}
+
+        %% VÒNG LẶP & ĐIỀU KIỆN DỪNG
+        GuardrailCheck -- "Chưa đủ dữ liệu (Lặp lại)" --> Thought
+        GuardrailCheck -- "Lỗi: MAX_ITERATIONS > 5 / Tool Timeout > 10s" --> Fallback[Bắt lỗi Failure Modes\nTrả về thông báo an toàn / Kích hoạt Fallback]
+        GuardrailCheck -- "Thành công / Tìm thấy quà phù hợp" --> FinalSynthesize[Tổng hợp danh sách quà & Tư vấn chi tiết]
+    end
+
+    %% OUTPUT
+    DirectOut --> End([Xuất kết quả phản hồi cho User])
+    FinalSynthesize --> End
+    Fallback --> End
+
+    %% STYLING
+    classDef routerClass fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px;
+    classDef chatbotClass fill:#e1f5fe,stroke:#039be5,stroke-width:2px;
+    classDef reactClass fill:#fff3e0,stroke:#fb8c00,stroke-width:2px;
+
+    class Router routerClass;
+    class ChatbotPath chatbotClass;
+    class ReActPath reactClass;

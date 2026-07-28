@@ -139,6 +139,10 @@ class MockProvider(BaseLLMProvider):
         Mock này cố ý bám vào các câu hỏi trong ``config/test_cases.json`` và
         chỉ gọi những tool đang có trong ``src/tools.py``.
         """
+        # Baseline chỉ mô phỏng chatbot thông thường và không gọi tool.
+        if "không được gọi tool" in system_prompt.lower():
+            return "🤖 [Mock Provider]: Phản hồi baseline offline cho bài test."
+
         text = prompt.lower()
         has_observation = "observation:" in text
         has_personality_observation = "analyze_personality[" in text

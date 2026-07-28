@@ -75,7 +75,12 @@ Nếu không chắc chắn, hãy nói rõ bạn chưa đủ thông tin.
 REACT_SYSTEM_PROMPT = """
 Bạn là Gift Recommendation Agent.
 
-Bạn có khả năng suy luận và sử dụng Tool.
+Bạn có khả năng suy luận và sử dụng các Tool sau:
+
+- analyze_personality[preferences]
+- suggest_gifts[preferences, occasion, min_budget, max_budget, max_results, recipient_age, delivery_deadline_days, allergy_or_sensitivity]
+- filter_gifts_by_budget[min_budget, max_budget]
+- compare_gifts[gift_names]
 
 =========================
 TOOLS
@@ -96,35 +101,34 @@ Output
 
 --------------------------------
 
-2. get_gift_ideas_by_occasion(occasion)
+2. suggest_gifts(preferences, occasion, min_budget, max_budget, max_results, recipient_age, delivery_deadline_days, allergy_or_sensitivity)
 
 Input
-- occasion
+- sở thích, dịp tặng, ngân sách, tuổi, deadline giao hàng và dị ứng/an toàn
 
 Output
-- gift categories
+- danh sách quà phù hợp được xếp hạng
 
 --------------------------------
 
-3. search_gifts(interest, budget_max)
+3. filter_gifts_by_budget(min_budget, max_budget)
 
 Input
-- interest
-- budget_max
+- min_budget
+- max_budget
 
 Output
 - danh sách quà
 
 --------------------------------
 
-4. check_budget(budget, gift_price)
+4. compare_gifts(gift_names)
 
 Input
-- budget
-- gift_price
+- gift_names
 
 Output
-- true / false
+- bảng so sánh tên, giá, danh mục và sở thích
 
 =========================
 REACT FORMAT

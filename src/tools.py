@@ -1,7 +1,7 @@
 """Các tool cho đề tài Trợ lý chọn quà tặng.
 
 Role 2 phụ trách file này. Dữ liệu quà tặng được đọc từ
-``config/gift_catalog.json`` để Agent có thể phân tích và tra cứu.
+``data/gift_catalog_v2_1260.csv`` để Agent có thể phân tích và tra cứu.
 """
 
 import csv
@@ -28,6 +28,11 @@ def _load_catalog() -> List[Dict[str, Any]]:
                 item = dict(row)
                 item["name"] = item.get("gift_name", "")
                 item["price_vnd"] = int(float(item.get("price_vnd", 0) or 0))
+                for field in ("recipient_age_min", "recipient_age_max", "delivery_days"):
+                    try:
+                        item[field] = int(float(item.get(field, 0) or 0))
+                    except (TypeError, ValueError):
+                        item[field] = 0
                 for field in (
                     "life_stages", "professions", "interests", "needs",
                     "personality_tags", "occasion", "relationship",
@@ -73,6 +78,8 @@ def _expand_query(value: Any) -> str:
     text = _normalize(value)
     aliases = {
         "doc sach": "reading",
+        "khoa hoc": "science",
+        "lap rap": "assembly diy",
         "viet lach": "writing",
         "lap ke hoach": "planning organization productivity",
         "hoc tap": "learning education productivity",
@@ -95,6 +102,8 @@ def _expand_query(value: Any) -> str:
         "qua cam on": "thank_you",
         "tan gia": "housewarming",
         "cong viec moi": "new_job",
+        "huong lieu": "fragrance",
+        "di ung huong lieu": "fragrance",
     }
     expanded = [text]
     for vietnamese, english in aliases.items():
@@ -106,7 +115,9 @@ def _expand_query(value: Any) -> str:
 def _format_gift(gift: Dict[str, Any]) -> str:
     """Định dạng một món quà cho phần Observation của Agent."""
     return (
-        f"- {gift['name']} | {gift['price_vnd']:,} VNĐ | {gift.get('category', '')}\n"
+        f"- {gift.get('gift_id', '')} | {gift['name']} | "
+        f"{gift['price_vnd']:,} VNĐ | {gift.get('category', '')} | "
+        f"Giao: {gift.get('delivery_days', '?')} ngày\n"
         f"  Sở thích: {', '.join(gift.get('interests', []))}. "
         f"Nhu cầu: {', '.join(gift.get('needs', []))}.\n"
         f"  {gift.get('description', '')}"
@@ -204,6 +215,9 @@ def suggest_gifts(
     min_budget: int = 0,
     max_budget: int = 2_000_000,
     max_results: int = 5,
+    recipient_age: int = 0,
+    delivery_deadline_days: int = 0,
+    allergy_or_sensitivity: str = "",
 ) -> str:
     """Đề xuất quà theo sở thích, dịp tặng và ngân sách.
 
@@ -213,6 +227,9 @@ def suggest_gifts(
         min_budget: Ngân sách tối thiểu bằng VNĐ.
         max_budget: Ngân sách tối đa bằng VNĐ.
         max_results: Số lượng gợi ý tối đa.
+        recipient_age: Tuổi người nhận; dùng 0 nếu chưa biết.
+        delivery_deadline_days: Số ngày tối đa cần giao; dùng 0 nếu chưa biết.
+        allergy_or_sensitivity: Dị ứng hoặc nhạy cảm cần loại trừ.
 
     Returns:
         Các món quà được xếp theo mức độ phù hợp.
@@ -225,15 +242,39 @@ def suggest_gifts(
         return "LỖI: Ngân sách phải là số."
     if min_budget < 0 or max_budget < 0 or min_budget > max_budget:
         return "LỖI: Khoảng ngân sách không hợp lệ."
+    if not isinstance(recipient_age, (int, float)) or recipient_age < 0:
+        return "LỖI: Tuổi người nhận không hợp lệ."
+    if not isinstance(delivery_deadline_days, (int, float)) or delivery_deadline_days < 0:
+        return "LỖI: Deadline giao hàng không hợp lệ."
 
     preference_text = _expand_query(preferences)
     occasion_text = _expand_query(occasion)
+    safety_text = _expand_query(allergy_or_sensitivity)
     scored = []
 
     for gift in GIFT_CATALOG:
         price = gift.get("price_vnd", -1)
         if not min_budget <= price <= max_budget:
             continue
+        if recipient_age and not (
+            gift.get("recipient_age_min", 0) <= recipient_age <= gift.get("recipient_age_max", 999)
+        ):
+            continue
+        if delivery_deadline_days and gift.get("delivery_days", 999999) > delivery_deadline_days:
+            continue
+        if safety_text:
+            safety_values = " ".join(
+                gift.get("allergen_or_safety", []) + gift.get("contraindications", [])
+            )
+            safety_values = _normalize(safety_values)
+            if safety_values not in ("", "none") and _contains_phrase(safety_text, safety_values):
+                continue
+            if safety_values not in ("", "none") and any(
+                _contains_phrase(safety_text, value)
+                for value in safety_values.split()
+                if len(value) > 2
+            ):
+                continue
 
         searchable_interests = [_normalize(item) for item in gift.get("interests", [])]
         searchable_traits = [

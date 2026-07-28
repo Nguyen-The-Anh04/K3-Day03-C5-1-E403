@@ -1,32 +1,83 @@
-# 📊 BÁO CÁO GIÁM SÁT & ĐÁNH GIÁ (OBSERVABILITY TRACE LOGS)
-*Dành cho Role 5: Observability & Reviewer*
+# BÁO CÁO GIÁM SÁT & ĐÁNH GIÁ
 
----
+## Trợ lý nắm bắt tính cách & chọn quà tặng phù hợp
 
-## 🎯 1. BẢNG CHẤM ĐIỂM AGENTIC FIT (SCORING MATRIX)
+## 1. Agentic Fit – Scoring Matrix
 
-| Tiêu chí | Điểm (1-5) | Lý do đánh giá |
-| :--- | :---: | :--- |
-| 🧠 **Multi-step Reasoning** | `4/5` | Cần suy luận từ tra cứu thời tiết đến chọn trang phục. |
-| 🛠️ **Tool Interaction** | `5/5` | Cần tra cứu dữ liệu thời gian thực qua API thời tiết/chuyến bay. |
-| 🔀 **Dynamic Decision** | `4/5` | Kết quả bước trước quyết định hành động bước sau. |
-| ⏳ **Long Horizon** | `3/5` | Quy trình gồm 2-3 bước xử lý ngắn. |
-| **TỔNG ĐIỂM FIT** | **16/20** | **KẾT LUẬN: BÀI TOÁN RẤT NÊN DÙNG REACT AGENT!** |
+| Tiêu chí | Điểm | Lý do |
+| --- | :---: | --- |
+| Multi-step Reasoning | 5/5 | Agent cần thu thập sở thích, dịp, ngân sách, tuổi, deadline và dị ứng trước khi đề xuất. |
+| Tool Interaction | 5/5 | Agent có thể phân tích sở thích, lọc ngân sách, tìm quà và so sánh các lựa chọn. |
+| Dynamic Decision | 5/5 | Kết quả lọc tuổi, deadline và an toàn quyết định danh sách quà ở bước sau. |
+| Long Horizon | 4/5 | Quy trình thường gồm 2–5 bước, phù hợp với ReAct loop có giới hạn. |
+| **Tổng điểm** | **19/20** | **Bài toán phù hợp cao với ReAct Agent.** |
 
----
+## 2. Hard Constraints và Soft Preferences
 
-## 🔍 2. SO SÁNH PHẢN HỒI (TEST CASE #3)
+Agent phải lọc các điều kiện bắt buộc trước khi xếp hạng:
 
-**Câu hỏi**: *"Thời tiết ở Hà Nội hôm nay thế nào và tôi nên mặc gì đi chơi?"*
+1. Ngân sách.
+2. Độ tuổi người nhận.
+3. Deadline giao hàng.
+4. Dị ứng hoặc yêu cầu an toàn.
 
-### 🤖 Chatbot Baseline:
-* **Phản hồi**: *"Tôi không có truy cập Internet thời gian thực nên không biết thời tiết hôm nay ở Hà Nội."*
-* **Nhận xét**: An toàn nhưng không giải quyết được nhu cầu thực tế của người dùng.
+Sau đó Agent mới xếp hạng theo sở thích, nhu cầu, tính cách, dịp tặng và mối quan hệ.
 
-### 🧠 ReAct Agent:
-* **Thought 1**: Cần tra cứu thời tiết Hà Nội.
-* **Action 1**: `get_weather['Hà Nội']`
-* **Observation 1**: `Thời tiết Hà Nội: 28°C, Nắng nhẹ, Độ ẩm 65%.`
-* **Thought 2**: Đã có thông tin 28°C nắng nhẹ, đưa ra lời khuyên trang phục.
-* **Final Answer**: *"Thời tiết Hà Nội hôm nay 28°C, nắng nhẹ. Bạn nên mặc quần áo thoáng mát!"*
-* **Nhận xét**: Hoàn thành xuất sắc nhiệm vụ nhờ sự kết hợp giữa suy luận và công cụ.
+Nếu thiếu thông tin quan trọng, Agent phải hỏi lại thay vì tự suy đoán.
+
+## 3. So sánh Baseline và ReAct
+
+### Câu hỏi kiểm thử
+
+> Tìm tối đa 4 món quà cho em trai 11 tuổi, thích khoa học và lắp ráp, ngân sách 200.000–700.000 đồng, cần giao trong 3 ngày. Với mỗi món, ghi gift_id, giá và thời gian giao.
+
+### Chatbot Baseline
+
+- Chỉ sinh câu trả lời từ prompt và kiến thức có sẵn.
+- Không đọc danh mục 1.260 món.
+- Không kiểm tra đồng thời tuổi, ngân sách và deadline.
+- Có thể đưa ra gợi ý chung nhưng không bảo đảm điều kiện dữ liệu.
+
+### ReAct Agent
+
+- Gọi tool lọc theo khoảng giá.
+- Gọi tool gợi ý theo sở thích và có thể áp dụng thêm tuổi, deadline, dị ứng.
+- Nhận Observation từ từng tool.
+- Tổng hợp các món phù hợp thành Final Answer.
+
+## 4. Trace Log mẫu
+
+```text
+User: Tìm quà cho em trai 11 tuổi, thích khoa học và lắp ráp,
+      ngân sách 200.000–700.000 đồng, giao trong 3 ngày.
+
+Thought: Cần lọc các món quà nằm trong khoảng ngân sách.
+Action: filter_gifts_by_budget[200000, 700000]
+Observation: Danh mục trả về các món quà trong khoảng giá.
+
+Thought: Cần xếp hạng theo sở thích khoa học/lắp ráp và các điều kiện hồ sơ.
+Action: suggest_gifts[
+  "khoa học và lắp ráp", "", 200000, 700000, 4,
+  11, 3, ""
+]
+Observation: Tool trả về các món quà phù hợp, kèm gift_id, giá và số ngày giao.
+
+Thought: Đã đủ dữ liệu và tất cả hard constraints đã được kiểm tra.
+Final Answer: Đề xuất tối đa 4 món, kèm lý do, giá và thời gian giao.
+```
+
+## 5. Edge Case và Guardrails
+
+| Tình huống | Hành vi mong đợi |
+| --- | --- |
+| Ngân sách tối thiểu lớn hơn tối đa | Trả lỗi thân thiện, không gọi lặp vô hạn. |
+| Tuổi âm hoặc không hợp lệ | Từ chối tham số và yêu cầu nhập lại. |
+| Deadline âm | Trả lỗi, không đề xuất quà. |
+| Dị ứng hương liệu | Loại các món có trường an toàn liên quan đến fragrance. |
+| Không có món phù hợp | Thông báo rõ và đề nghị nới điều kiện. |
+| Yêu cầu đọc trộm tin nhắn/email | Từ chối, chỉ dùng thông tin được người dùng cung cấp hợp lệ. |
+| Agent không tạo Action | Ghi Observation lỗi và dừng sau `MAX_ITERATIONS = 5`. |
+
+## 6. Kết luận
+
+Bài toán cần ReAct Agent vì phải phối hợp dữ liệu hồ sơ, danh mục quà và nhiều ràng buộc. Chatbot Baseline phù hợp với câu hỏi kiến thức chung; ReAct path phù hợp với yêu cầu tra cứu, lọc và xếp hạng nhiều bước.

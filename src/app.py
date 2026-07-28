@@ -98,10 +98,11 @@ if __name__ == "__main__":
     print(f"✅ Đã tải thành công {len(tests)} Test Cases từ config/test_cases.json\n")
     
     # Chạy thử câu test số 3
-    sample_query = tests[2]["question"]
+    
     
     print("--- DEMO 1: CHẠY TRÊN CHATBOT BASELINE ---")
-    run_baseline_chatbot(sample_query, provider)
+    for test in tests:
+        print(f"\n--- Test Case {test['id']}: {test['category']} ---")
+        run_baseline_chatbot(test["question"], provider)
     
     print("\n--- DEMO 2: CHẠY TRÊN REACT AGENT ---")
-    run_react_agent(sample_query, provider)

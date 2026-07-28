@@ -8,13 +8,14 @@
 
 | Vai trò (Role)                               | File đảm nhận           | Nhiệm vụ chính                                                                                          | Người đảm nhận  |
 | :-------------------------------------------- | :------------------------- | :--------------------------------------------------------------------------------------------------------- | :------------------- |
-| **Role 1: Product Architect**           | `config/test_cases.json` | Định hướng bài toán & soạn bộ câu test case                                                       | `________________` |
-| **Role 2: Tool Engineer**               | `src/tools.py`           | Định nghĩa các công cụ (Tools) cho Agent                                                             | `________________` |
-| **Role 3: Prompt Engineer**             | `src/prompts.py`         | Viết ReAct System Prompt & phanh Guardrails                                                               | `________________` |
-| **Role 4: Core Developer / Integrator** | `src/app.py`             | **Đầu mối kéo code/file của nhóm (`git pull`), Vibe Code lắp ráp thành App hoàn chỉnh** | `________________` |
-| **Role 5: Observability**               | `docs/trace_eval.md`     | Lập bảng Scoring Matrix & Soi nhật ký Trace Log                                                        | `________________` |
+| **Role 1: Product Architect**           | `config/test_cases.json` | Định hướng bài toán & soạn bộ câu test case                                                       | Nguyễn Đức Sơn - 2A202601485 |
+| **Role 2: Tool Engineer**               | `src/tools.py`           | Định nghĩa các công cụ (Tools) cho Agent                                                             | Trần Quốc Hùng - 2A202601683 |
+| **Role 3: Prompt Engineer**             | `src/prompts.py`         | Viết ReAct System Prompt & phanh Guardrails                                                               | Nguyễn Thế Anh - 2A202601791 |
+| **Role 4: Core Developer / Integrator** | `src/app.py`             | **Đầu mối kéo code/file của nhóm (`git pull`), Vibe Code lắp ráp thành App hoàn chỉnh** | Nguyễn Huy Nghĩa - 2A202601943 |
+| **Role 5A: Trace Analyst**              | `docs/trace_eval.md`     | Lập bảng Scoring Matrix & Soi nhật ký Trace Log                                                        | Phạm Thế Dũng - 2A202601985 |
+| **Role 5B: Flowchart Architect**        | `docs/hybrid_flowchart.mermaid` | Vẽ sơ đồ Hybrid Flowchart (Chatbot path vs ReAct path) | Phạm Văn Lưu - 2A202601857 |
 
-*Note: Nếu nhóm 6 người, Role 5 tách thành 5A (Trace Analyst) và 5B (Flowchart Architect).*
+*Note: Nhóm 6 người nên Role 5 tách thành 5A (Trace Analyst) và 5B (Flowchart Architect).*
 
 > 🌟 **VAI TRÒ NÒNG NỐT CỦA ROLE 4 (ĐẦU MỐI LẮP RÁP APP HOÀN CHỈNH)**:
 >
@@ -32,7 +33,36 @@
 - [ ] **Role 1 & Cả nhóm**: **Tự do lựa chọn 1 chủ đề bài toán thực tế** mà nhóm hào hứng nhất (Xem 10 đề tài gợi ý tại: [DANH_SACH_DE_TAI.md](file:///c:/Users/Admin/Documents/VinUni/LabCoachVin/LabKeyCoach/Day-3-Lab-Chatbot-vs-react-agent-E402/docs/DANH_SACH_DE_TAI.md)).
 - [ ] **Role 5**: Điền bảng **Scoring Matrix** (chấm 1–5 điểm cho 4 tiêu chí) vào `docs/trace_eval.md`.
 - [ ] **Role 2**: Liệt kê tên các công cụ sẽ tạo trong `src/tools.py` phù hợp với chủ đề nhóm đã chọn.
-- [ ] **Role 3**: Xác định các trường hợp tool có thể bị lỗi (Failure Modes).
+- [ ] **Role 3**: Xác định các trường hợp tool có thể bị lỗi (Failure Modes) — *xem giải thích chi tiết bên dưới*.
+
+---
+
+### 📌 GIẢI THÍCH: ROLE 3 XÁC ĐỊNH FAILURE MODES NHƯ THẾ NÀO?
+
+**Failure Modes** là các tình huống mà Tool có thể **gặp lỗi, trả về kết quả sai, hoặc không xử lý được** khi Agent gọi nó. Role 3 (Prompt Engineer) cần dự đoán các lỗi này **TRƯỚC** khi code chạy, để viết Guardrails phù hợp.
+
+#### Minh chứng / Cách Role 3 xác định Failure Modes:
+
+| Bước | Role 3 làm gì | Minh chứng / Output |
+|:---|:---|:---|
+| **1. Đọc Tool Specs** | Role 3 đọc file `tools.py` mà Role 2 vừa liệt kê, hiểu rõ input/output của mỗi tool | Ghi chú: "Tool `search_gifts` cần `interest` và `budget_max`" |
+| **2. Tưởng tượng input xấu** | Role 3 đặt câu hỏi: "Nếu user nhập ngân sách âm? Nếu sở thích không có trong database? Nếu tool bị timeout?" | Liệt kê các input edge case |
+| **3. Đối chiếu với Test Cases** | Role 3 xem test cases Role 1 viết, tìm các câu hỏi "bẫy" (edge case) | Test case #5: "Ngân sách 10k" → Tool `check_budget` sẽ báo lỗi |
+| **4. Viết Guardrails tương ứng** | Dựa trên failure modes tìm được, Role 3 viết rules trong `REACT_SYSTEM_PROMPT` và cấu hình `MAX_ITERATIONS` | Prompt thêm rule: "Nếu ngân sách < 50k, gợi ý quà handmade" |
+
+#### Ví dụ cụ thể cho chủ đề Quà Tặng:
+
+**Tool:** `search_gifts(interest, budget_max)`
+
+| Failure Mode | Nguyên nhân | Guardrails Role 3 viết |
+|:---|:---|:---|
+| **Budget âm / 0** | User nhập "tôi có 0 đồng" | Prompt: "Nếu ngân sách ≤ 0, từ chối và gợi ý quà handmade hoặc lời chúc" |
+| **Interest không tồn tại** | User nhập sở thích lạ không có trong DB | Prompt: "Nếu không tìm thấy quà, hỏi lại user sở thích khác" |
+| **Budget quá thấp** | Ngân sách 10k không mua được quà vật chất | Prompt: "Nếu budget < 50k, ưu tiên gợi ý quà ý nghĩa không cần tốn kém" |
+| **Tool timeout** | API gọi tool mất quá 10s | `TIMEOUT_SECONDS = 10` trong `prompts.py` |
+| **Vòng lặp vô tận** | Agent cứ gọi tool đi gọi tool lại không dừng | `MAX_ITERATIONS = 5` cắt ngắt sau 5 bước |
+
+**Output của Role 3 ở Mốc 1:** Một danh sách **Failure Modes** ghi vào file `docs/trace_eval.md` (phần mô tả) hoặc ghi chú trong `src/prompts.py`, để Role 2 biết cần xử lý lỗi gì trong tool, và Role 4 biết cần viết Guardrails gì.
 - [ ] **Role 4**: Mở Terminal gõ `python src/app.py` kiểm tra xem môi trường sẵn sàng chưa.
 - [ ] 🤝 **Cả nhóm**: Gật đầu thống nhất bài toán trước khi sang Mốc 2.
 - [ ] 🔄 **Đồng bộ Git Mốc 1**: Cả nhóm lưu file, đẩy code lên Git: `git add .` ➔ `git commit -m "Moc 1: Scoring Matrix & Dinh hinh"` ➔ `git push`.

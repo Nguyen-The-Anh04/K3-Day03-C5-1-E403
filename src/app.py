@@ -146,4 +146,14 @@ if __name__ == "__main__":
     for test in tests:
         print(f"\n--- Test Case {test['id']}: {test['category']} ---")
         run_baseline_chatbot(test["question"], provider)
+
+    # Chạy ReAct Agent trên một test case multi-step để quan sát
+    # Thought -> Action -> Observation và cơ chế giới hạn vòng lặp.
+    react_test = next(
+        (test for test in tests if "Multi-step" in test.get("category", "")),
+        tests[0],
+    )
+    print("\n--- DEMO 2: CHẠY TRÊN REACT AGENT ---")
+    print(f"\n--- Test Case {react_test['id']}: {react_test['category']} ---")
+    run_react_agent(react_test["question"], provider)
     

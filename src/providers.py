@@ -132,12 +132,37 @@ class OpenRouterProvider(BaseLLMProvider):
 
 
 class MockProvider(BaseLLMProvider):
-    """Offline Mock Provider (Cho bài test không cần kết nối API)"""
+    """Mock Provider offline mô phỏng ReAct cho trợ lý chọn quà.
+
+    Provider này không gọi API. Nó tạo một chuỗi phản hồi ổn định để kiểm tra
+    việc app phân tích Action, gọi tool, nhận Observation và kết thúc bằng
+    Final Answer.
+    """
     def generate(self, prompt: str, system_prompt: str = "") -> str:
-        text = prompt.lower()
-        if "thời tiết" in text and "hà nội" in text:
-            return "Thought: Cần tra cứu thời tiết Hà Nội.\nAction: get_weather['Hà Nội']"
-        return "🤖 [Mock Provider]: Phản hồi giả lập offline cho bài test."
+        # Baseline phải trả lời như chatbot thường và không gọi tool.
+        if "không được gọi tool" in system_prompt.lower():
+            return "🤖 [Mock Provider]: Phản hồi baseline offline cho bài test."
+
+        observation_count = prompt.count("\nObservation:")
+
+        if observation_count == 0:
+            return (
+                "Thought: Tôi cần lọc các món quà trong khoảng ngân sách của người dùng.\n"
+                "Action: filter_gifts_by_budget[200000, 700000]"
+            )
+
+        if observation_count == 1:
+            return (
+                "Thought: Tôi đã biết khoảng giá, tiếp tục tìm quà phù hợp với "
+                "sở thích khoa học và lắp ráp.\n"
+                "Action: suggest_gifts['technology craft diy', '', 200000, 700000, 4]"
+            )
+
+        return (
+            "Thought: Tôi đã có kết quả từ các tool và có thể đưa ra lựa chọn.\n"
+            "Final Answer: Dựa trên ngân sách và sở thích, đây là các món quà "
+            "phù hợp nhất. Tôi đã kiểm tra ngân sách trước khi đề xuất."
+        )
 
 
 def get_llm_provider(provider_name: str = None) -> BaseLLMProvider:
